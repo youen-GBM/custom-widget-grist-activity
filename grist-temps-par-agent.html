@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Temps par agent</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+  :root {
+    --accent: #1a73e8;
+    --accent-dark: #1557b0;
+    --bg: #ffffff;
+    --border: #d9d9d9;
+    --muted: #66707a;
+    --text: #1c2430;
+    --danger: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--bg);
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  header { display: flex; flex-direction: column; gap: 8px; }
+  .haut { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  h1 { font-size: 16px; margin: 0; }
+  .agent-choix { display: flex; align-items: center; gap: 6px; font-weight: bold; }
+  .agent-choix select {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font: inherit;
+    font-weight: normal;
+    color: var(--text);
+    background: #fff;
+    max-width: 220px;
+  }
+  .agent-choix select:focus { outline: 2px solid #b9d2f5; border-color: var(--accent); }
+  .jour-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .jour-nav input[type="date"] {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 3px 6px;
+    font: inherit;
+  }
+  .total {
+    font-weight: bold;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .total.semaine { color: var(--muted); font-weight: normal; }
+  .nav-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 4px;
+    cursor: pointer;
+    padding: 2px 8px;
+    font: inherit;
+  }
+  .nav-btn:hover { background: #f2f6fc; }
+  .banner {
+    background: #fff3cd;
+    border: 1px solid #ffe08a;
+    color: #7a5c00;
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  form {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  form .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  label.grow { flex: 1; min-width: 160px; }
+  .bascule {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .bascule button {
+    border: none;
+    background: #fff;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 14px;
+    cursor: pointer;
+  }
+  .bascule button + button { border-left: 1px solid var(--border); }
+  .bascule button.actif {
+    background: var(--accent);
+    color: #fff;
+    font-weight: bold;
+  }
+  input {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font: inherit;
+    color: var(--text);
+    background: #fff;
+  }
+  input:focus { outline: 2px solid #b9d2f5; border-color: var(--accent); }
+  select {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font: inherit;
+    color: var(--text);
+    background: #fff;
+    width: 100%;
+  }
+  select:focus { outline: 2px solid #b9d2f5; border-color: var(--accent); }
+  #heures { width: 86px; }
+  button[type="submit"] {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 18px;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  button[type="submit"]:hover { background: var(--accent-dark); }
+  button[type="submit"]:disabled { opacity: .55; cursor: default; }
+  .aide-duree { font-size: 11px; color: var(--muted); }
+  section h2 {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 4px 0 6px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  #semaine { display: none; }
+  #semaine.visible { display: block; }
+  .repartition { display: flex; flex-direction: column; gap: 4px; }
+  .barre-ligne { display: flex; align-items: center; gap: 8px; }
+  .barre-nom { width: 34%; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barre-fond { flex: 1; background: #eef1f4; border-radius: 4px; height: 14px; overflow: hidden; }
+  .barre-valeur { width: 60px; color: var(--muted); }
+  .barre { display: block; height: 100%; background: var(--accent); }
+  #liste { flex: 1; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eceff1; }
+  th { font-size: 12px; color: var(--muted); font-weight: normal; }
+  td.heures, th.heures { text-align: right; }
+  td .type {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--muted);
+    background: #eef1f4;
+    border-radius: 8px;
+    padding: 1px 8px;
+  }
+  td .btn-suppr {
+    border: none;
+    background: none;
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  td .btn-suppr:hover { background: #fdecea; }
+  .vide { color: var(--muted); padding: 14px 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="haut">
+      <h1>⏱ Temps par agent</h1>
+      <label class="agent-choix" id="labelAgentChoix">Agent
+        <select id="agentSelect"></select>
+      </label>
+    </div>
+    <div class="jour-nav">
+      <button class="nav-btn" id="jourPrecedent" title="Jour précédent">‹</button>
+      <input type="date" id="jourAffiche" />
+      <button class="nav-btn" id="jourSuivant" title="Jour suivant">›</button>
+      <span class="total" id="totalJour"></span>
+      <span class="total semaine" id="totalSemaine"></span>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <form id="form">
+    <div class="row">
+      <div class="bascule" id="basculeObjet">
+        <button type="button" id="modeProjet">Projet</button>
+        <button type="button" id="modeApplication">Application</button>
+      </div>
+      <label class="grow" id="labelProjet">Projet
+        <input type="text" id="projet" list="projets" placeholder="Nom du projet" />
+        <select id="projetRef" style="display:none"></select>
+        <datalist id="projets"></datalist>
+      </label>
+      <label class="grow" id="labelApplication">Application
+        <input type="text" id="application" list="applications" placeholder="Nom de l'application" />
+        <select id="applicationRef" style="display:none"></select>
+        <datalist id="applications"></datalist>
+      </label>
+      <label>Durée
+        <input type="text" id="heures" required inputmode="decimal" placeholder="1h15" title="Heures en centièmes — ex. 1,75 = 1 h 45. Accepte aussi 1h45 ou 1:45." />
+        <span class="aide-duree">1,75 = 1 h 45 · 1h45 · 1:45 · 45 min</span>
+      </label>
+    </div>
+    <div class="row">
+      <label class="grow">Commentaire
+        <input type="text" id="commentaire" placeholder="Optionnel" />
+      </label>
+      <button type="submit" id="btnAjouter">Ajouter</button>
+    </div>
+  </form>
+
+  <section id="semaine">
+    <h2>Semaine de l'agent — répartition par projet / application</h2>
+    <div class="repartition" id="repartition"></div>
+  </section>
+
+  <section id="sectionListe">
+    <h2>Entrées de l'agent pour ce jour</h2>
+    <div id="liste"></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var COLS = [
+    { name: 'Date', title: 'Date', type: 'Date' },
+    { name: 'Agent', title: 'Agent', optional: true },
+    { name: 'Projet', title: 'Projet', optional: true },
+    { name: 'Application', title: 'Application', optional: true },
+    { name: 'Heures', title: 'Heures', type: 'Numeric' },
+    { name: 'Commentaire', title: 'Commentaire', type: 'Text', optional: true }
+  ];
+
+  var CLES = [
+    { cle: 'agent', libelle: 'agent' },
+    { cle: 'projet', libelle: 'projet' },
+    { cle: 'application', libelle: 'application' }
+  ];
+
+  var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+              'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+  var CLE_PREFS = 'grist-temps-par-agent';
+
+  var state = {
+    entrees: [],
+    mappings: null,
+    colonnes: null,
+    champs: {},
+    agentValeur: '',
+    mode: 'projet',
+    preparationEnCours: false,
+    erreurRefMontree: false,
+    dernierFetchRefs: 0
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function montreBandeau(message) {
+    var b = $('banner');
+    b.textContent = message;
+    b.hidden = false;
+  }
+
+  function cacheBandeau() {
+    $('banner').hidden = true;
+  }
+
+  function lirePrefs() {
+    try {
+      return JSON.parse(localStorage.getItem(CLE_PREFS) || '{}') || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function ecrirePrefs() {
+    try {
+      localStorage.setItem(CLE_PREFS, JSON.stringify({ agent: state.agentValeur, mode: state.mode }));
+    } catch (e) { /* stockage indisponible */ }
+  }
+
+  function versDate(valeur) {
+    if (valeur == null) return null;
+    if (valeur instanceof Date && !isNaN(valeur)) return valeur;
+    if (typeof valeur === 'number') {
+      return isFinite(valeur) ? new Date(valeur * 86400000) : null;
+    }
+    if (Array.isArray(valeur) && valeur[0] === 'd') return valeur[1];
+    if (typeof valeur.toDate === 'function') return valeur.toDate();
+    if (typeof valeur === 'string') {
+      var d = new Date(valeur + 'T00:00:00');
+      return isNaN(d) ? null : d;
+    }
+    return null;
+  }
+
+  function versISO(date) {
+    var a = date.getFullYear();
+    var m = ('0' + (date.getMonth() + 1)).slice(-2);
+    var j = ('0' + date.getDate()).slice(-2);
+    return a + '-' + m + '-' + j;
+  }
+
+  function versEntier(date) {
+    return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  }
+
+  function dateDepuisEntier(jours) {
+    return new Date(jours * 86400000);
+  }
+
+  function debutSemaine(date) {
+    var d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d;
+  }
+
+  function parseHeures(brut) {
+    var s = String(brut == null ? '' : brut).trim().replace(/\s+/g, '').toLowerCase();
+    if (!s) return null;
+    var m = s.match(/^(\d+)[h:](\d{1,2})$/);
+    if (m) {
+      var mn = parseInt(m[2], 10);
+      if (mn > 59) return null;
+      return parseInt(m[1], 10) + mn / 60;
+    }
+    m = s.match(/^(\d+)[h:]?$/);
+    if (m) return parseInt(m[1], 10);
+    m = s.match(/^(\d+)(?:m|mn|min)$/);
+    if (m) return parseInt(m[1], 10) / 60;
+    m = s.match(/^(\d+)[.,](\d+)$/);
+    if (m) return parseFloat(m[1] + '.' + m[2]);
+    return null;
+  }
+
+  function formateHeures(h) {
+    var minutes = Math.round(h * 60);
+    var hh = Math.floor(minutes / 60);
+    var mn = minutes % 60;
+    if (hh === 0) return mn + ' min';
+    if (mn === 0) return hh + ' h';
+    return hh + ' h ' + ('0' + mn).slice(-2);
+  }
+
+  function nomsColonnes(mapping) {
+    function nom(k) {
+      var v = mapping ? mapping[k] : null;
+      if (Array.isArray(v)) v = v[0];
+      return v || k;
+    }
+    return {
+      date: nom('Date'),
+      agent: nom('Agent'),
+      projet: nom('Projet'),
+      application: nom('Application'),
+      heures: nom('Heures'),
+      commentaire: nom('Commentaire')
+    };
+  }
+
+  function colonneDisponible(cle) {
+    if (!state.colonnes) return true;
+    var noms = nomsColonnes(state.mappings);
+    return state.colonnes.some(function (c) { return c.id === noms[cle]; });
+  }
+
+  function valeursUniques(colId) {
+    var set = {};
+    state.entrees.forEach(function (r) {
+      var v = r[colId];
+      if (v != null && v !== '') set[String(v)] = true;
+    });
+    return Object.keys(set).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+  }
+
+  function labelPour(cle, valeur) {
+    if (valeur == null || valeur === '') return '';
+    var cfg = state.champs[cle];
+    if (cfg && cfg.mode === 'ref') {
+      var k = String(valeur);
+      if (cfg.index && (k in cfg.index)) return cfg.index[k];
+      demanderRafraichissement(cle);
+      return valeur;
+    }
+    return String(valeur);
+  }
+
+  function entreesNormalisees() {
+    var noms = nomsColonnes(state.mappings);
+    return state.entrees.map(function (r) {
+      return {
+        id: r.id,
+        date: versDate(r[noms.date]),
+        agentBrut: r[noms.agent],
+        agent: labelPour('agent', r[noms.agent]),
+        projet: labelPour('projet', r[noms.projet]),
+        application: labelPour('application', r[noms.application]),
+        heures: Number(r[noms.heures]) || 0,
+        commentaire: r[noms.commentaire] != null ? String(r[noms.commentaire]) : ''
+      };
+    });
+  }
+
+  function agentSelectionne() {
+    if (!colonneDisponible('agent')) return { actif: false, filtre: false };
+    if (!state.agentValeur) return { actif: true, filtre: false };
+    return { actif: true, filtre: true };
+  }
+
+  function entreesAgent() {
+    var sel = agentSelectionne();
+    return entreesNormalisees().filter(function (e) {
+      if (!sel.filtre) return true;
+      if (state.champs.agent && state.champs.agent.mode === 'ref') {
+        return String(e.agentBrut) === String(state.agentValeur);
+      }
+      return e.agent === labelAgentChoisi();
+    });
+  }
+
+  function labelAgentChoisi() {
+    var sel = $('agentSelect');
+    return sel && sel.selectedIndex >= 0 && sel.value !== '' ? sel.options[sel.selectedIndex].text : '';
+  }
+
+  function entreesAgentJour(iso) {
+    return entreesAgent()
+      .filter(function (e) { return e.date && versISO(e.date) === iso; })
+      .sort(function (a, b) { return a.id - b.id; });
+  }
+
+  function cleActive() {
+    var p = colonneDisponible('projet');
+    var a = colonneDisponible('application');
+    if (p && a) return state.mode;
+    if (p) return 'projet';
+    if (a) return 'application';
+    return null;
+  }
+
+  async function getSchemaColonnes(tableId) {
+    try {
+      var t = await grist.docApi.getAccessToken({ readOnly: true });
+      var url = t.baseUrl + '/tables/' + encodeURIComponent(tableId) + '/columns?auth=' + encodeURIComponent(t.token);
+      var res = await fetch(url);
+      if (!res.ok) return null;
+      var data = await res.json();
+      return data && data.columns ? data.columns : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function normaliserLignes(table) {
+    if (Array.isArray(table)) return table.slice();
+    var out = [];
+    if (!table || !Array.isArray(table.id)) return out;
+    var cols = Object.keys(table);
+    for (var i = 0; i < table.id.length; i++) {
+      var o = { id: table.id[i] };
+      cols.forEach(function (c) {
+        if (c !== 'id') o[c] = Array.isArray(table[c]) ? table[c][i] : null;
+      });
+      out.push(o);
+    }
+    return out;
+  }
+
+  function choisirLabelCol(lignes) {
+    var preferes = ['Name', 'Nom', 'Titre', 'Projet', 'Application', 'Label', 'Intitulé', 'Intitule'];
+    var cols = lignes.length ? Object.keys(lignes[0]).filter(function (c) { return c !== 'id'; }) : [];
+    for (var i = 0; i < preferes.length; i++) {
+      if (cols.indexOf(preferes[i]) >= 0) return preferes[i];
+    }
+    for (var j = 0; j < cols.length; j++) {
+      var c = cols[j];
+      if (lignes.every(function (r) { return r[c] == null || typeof r[c] === 'string'; })) return c;
+    }
+    return cols.length ? cols[0] : null;
+  }
+
+  async function preparerChamps() {
+    if (state.colonnes || state.preparationEnCours) return;
+    state.preparationEnCours = true;
+    try {
+      var noms = nomsColonnes(state.mappings);
+      var tableId = await grist.getSelectedTableId();
+      if (!tableId) { reessayerChamps(); return; }
+      var colonnes = await getSchemaColonnes(tableId);
+      if (!colonnes) { reessayerChamps(); return; }
+      essaisChamps = 0;
+      state.colonnes = colonnes;
+      CLES.forEach(function (info) {
+        var c = colonnes.find(function (col) { return col.id === noms[info.cle]; });
+        if (!c || !c.fields || typeof c.fields.type !== 'string') return;
+        var t = c.fields.type;
+        if (t.indexOf('Ref:') === 0) {
+          state.champs[info.cle] = {
+            mode: 'ref',
+            tableId: t.split(':')[1],
+            libelle: info.libelle
+          };
+        } else if (t === 'Choice') {
+          var choices = c.fields.typeOptions && Array.isArray(c.fields.typeOptions.choices)
+            ? c.fields.typeOptions.choices
+            : valeursUniques(noms[info.cle]);
+          state.champs[info.cle] = { mode: 'choice', choices: choices, libelle: info.libelle };
+        }
+      });
+      CLES.forEach(function (info) {
+        if (state.champs[info.cle] && state.champs[info.cle].mode === 'ref') {
+          chargerRef(info.cle);
+        }
+      });
+      rend();
+    } catch (e) {
+      reessayerChamps();
+    } finally {
+      state.preparationEnCours = false;
+    }
+  }
+
+  var essaisChamps = 0;
+  function reessayerChamps() {
+    if (essaisChamps < 10 && !state.colonnes) {
+      essaisChamps++;
+      setTimeout(function () { preparerChamps(); }, 1000);
+    }
+  }
+
+  function demanderRafraichissement(cle) {
+    if (Date.now() - state.dernierFetchRefs > 5000) {
+      chargerRef(cle).then(function () { rend(); });
+    }
+  }
+
+  async function chargerRef(cle) {
+    var cfg = state.champs[cle];
+    if (!cfg || cfg.mode !== 'ref') return;
+    state.dernierFetchRefs = Date.now();
+    try {
+      var table = await grist.docApi.fetchTable(cfg.tableId);
+      cfg.lignes = normaliserLignes(table);
+      cfg.labelCol = choisirLabelCol(cfg.lignes);
+      if (cle === 'agent') {
+        construireSelectAgent();
+      } else {
+        construireSelect(cle);
+      }
+      rend();
+    } catch (e) {
+      if (!state.erreurRefMontree) {
+        state.erreurRefMontree = true;
+        montreBandeau('Impossible de lire la table « ' + cfg.tableId + ' » (champ « ' + cfg.libelle + ' ») : ' +
+          (e && e.message ? e.message : e) + '. Vérifiez qu\u2019elle existe et l\u2019accès du widget (Accès complet).');
+      }
+    }
+  }
+
+  function libelleLigne(cfg, r) {
+    return cfg.labelCol && r[cfg.labelCol] != null && r[cfg.labelCol] !== ''
+      ? String(r[cfg.labelCol])
+      : String(r.id);
+  }
+
+  function remplirSelect(sel, lignes, cfg, videLabel) {
+    var actuel = sel.value;
+    sel.innerHTML = '';
+    var vide = document.createElement('option');
+    vide.value = '';
+    vide.textContent = videLabel;
+    sel.appendChild(vide);
+    lignes
+      .map(function (r) { return { id: r.id, label: libelleLigne(cfg, r) }; })
+      .sort(function (a, b) { return a.label.localeCompare(b.label, 'fr'); })
+      .forEach(function (p) {
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.label;
+        sel.appendChild(o);
+      });
+    if (actuel && lignes.some(function (r) { return String(r.id) === String(actuel); })) sel.value = actuel;
+  }
+
+  function construireSelectAgent() {
+    var cfg = state.champs.agent;
+    if (!cfg || cfg.mode !== 'ref') return;
+    cfg.index = {};
+    (cfg.lignes || []).forEach(function (r) {
+      cfg.index[String(r.id)] = libelleLigne(cfg, r);
+    });
+    remplirSelect($('agentSelect'), cfg.lignes || [], cfg, '— Choisir un agent —');
+    if (state.agentValeur && (String(state.agentValeur) in cfg.index)) {
+      $('agentSelect').value = String(state.agentValeur);
+    }
+  }
+
+  function construireSelect(cle) {
+    var cfg = state.champs[cle];
+    if (!cfg || cfg.mode !== 'ref') return;
+    var sel = $(cle === 'projet' ? 'projetRef' : 'applicationRef');
+    cfg.index = {};
+    (cfg.lignes || []).forEach(function (r) {
+      cfg.index[String(r.id)] = libelleLigne(cfg, r);
+    });
+    remplirSelect(sel, cfg.lignes || [], cfg, '— Choisir un ' + cfg.libelle + ' —');
+  }
+
+  function remplirChoices(cle) {
+    var cfg = state.champs[cle];
+    if (!cfg || cfg.mode !== 'choice') return;
+    var sel = $(cle === 'agent' ? 'agentSelect' : (cle === 'projet' ? 'projetRef' : 'applicationRef'));
+    var actuel = sel.value;
+    sel.innerHTML = '';
+    var vide = document.createElement('option');
+    vide.value = '';
+    vide.textContent = '— Aucun ' + cfg.libelle + ' —';
+    sel.appendChild(vide);
+    cfg.choices.forEach(function (c) {
+      var o = document.createElement('option');
+      o.value = c;
+      o.textContent = c;
+      sel.appendChild(o);
+    });
+    if (actuel && cfg.choices.indexOf(actuel) >= 0) sel.value = actuel;
+  }
+
+  function majSuggestions() {
+    var noms = nomsColonnes(state.mappings);
+    CLES.forEach(function (info) {
+      if (state.champs[info.cle] || info.cle === 'agent') return;
+      var dl = $(info.cle === 'projet' ? 'projets' : 'applications');
+      if (!dl) return;
+      dl.innerHTML = '';
+      valeursUniques(noms[info.cle]).forEach(function (v) {
+        var o = document.createElement('option');
+        o.value = v;
+        dl.appendChild(o);
+      });
+    });
+  }
+
+  function majChampsSpeciaux() {
+    var agentOk = colonneDisponible('agent');
+    $('labelAgentChoix').style.display = agentOk ? '' : 'none';
+
+    CLES.forEach(function (info) {
+      if (info.cle === 'agent') {
+        var selA = $('agentSelect');
+        if (state.champs.agent && state.champs.agent.mode === 'choice') remplirChoices('agent');
+        if (!state.champs.agent) {
+          var actuel = selA.value;
+          selA.innerHTML = '';
+          var vide = document.createElement('option');
+          vide.value = '';
+          vide.textContent = '— Choisir un agent —';
+          selA.appendChild(vide);
+          valeursUniques(nomsColonnes(state.mappings).agent).forEach(function (v) {
+            var o = document.createElement('option');
+            o.value = v;
+            o.textContent = v;
+            selA.appendChild(o);
+          });
+          if (actuel && selA.querySelector('option[value="' + actuel.replace(/"/g, '\\"') + '"]')) {
+            selA.value = actuel;
+          }
+        }
+        return;
+      }
+      var input = $(info.cle);
+      var select = $(info.cle === 'projet' ? 'projetRef' : 'applicationRef');
+      var label = $('label' + (info.cle === 'projet' ? 'Projet' : 'Application'));
+      var cfg = state.champs[info.cle];
+      var enSelect = !!cfg;
+      if (cfg && cfg.mode === 'choice') remplirChoices(info.cle);
+      input.style.display = enSelect ? 'none' : '';
+      select.style.display = enSelect ? '' : 'none';
+      label.style.display = cleActive() === info.cle ? '' : 'none';
+      if (label.style.display === 'none' && enSelect) {
+        select.value = '';
+      } else if (label.style.display === 'none') {
+        input.value = '';
+      }
+    });
+
+    var basculeVisible = colonneDisponible('projet') && colonneDisponible('application');
+    $('basculeObjet').style.display = basculeVisible ? '' : 'none';
+    if (state.colonnes && !colonneDisponible('projet') && !colonneDisponible('application')) {
+      montreBandeau('Ajoutez au document une colonne \u00ab Projet \u00bb et/ou \u00ab Application \u00bb (Texte, Choix ou R\u00e9f\u00e9rence), puis rapprochez-la dans le panneau de cr\u00e9ation du widget.');
+    }
+    $('modeProjet').className = state.mode === 'projet' ? 'actif' : '';
+    $('modeApplication').className = state.mode === 'application' ? 'actif' : '';
+  }
+
+  function rendSemaine() {
+    var iso = $('jourAffiche').value;
+    var debut = debutSemaine(new Date(iso + 'T00:00:00'));
+    var d0 = versEntier(debut);
+    var parObjet = {};
+    var total = 0;
+    entreesAgent().forEach(function (e) {
+      if (!e.date) return;
+      var t = versEntier(e.date);
+      if (t < d0 || t >= d0 + 7) return;
+      var nom = e.projet || e.application || '(sans objet)';
+      parObjet[nom] = (parObjet[nom] || 0) + e.heures;
+      total += e.heures;
+    });
+    var noms = Object.keys(parObjet).sort(function (a, b) { return parObjet[b] - parObjet[a]; });
+    $('totalSemaine').textContent = 'Semaine : ' + formateHeures(total);
+    $('semaine').className = noms.length ? 'visible' : '';
+    var rep = $('repartition');
+    rep.innerHTML = '';
+    noms.forEach(function (n) {
+      var ligne = document.createElement('div');
+      ligne.className = 'barre-ligne';
+      var lbl = document.createElement('span');
+      lbl.className = 'barre-nom';
+      lbl.textContent = n;
+      lbl.title = n;
+      var fond = document.createElement('span');
+      fond.className = 'barre-fond';
+      var v = document.createElement('span');
+      v.className = 'barre';
+      var part = total ? (100 * parObjet[n] / total) : 0;
+      v.style.width = part + '%';
+      v.title = Math.round(part) + '\u00a0% de la semaine';
+      fond.appendChild(v);
+      var val = document.createElement('span');
+      val.className = 'barre-valeur';
+      val.textContent = formateHeures(parObjet[n]);
+      ligne.appendChild(lbl);
+      ligne.appendChild(fond);
+      ligne.appendChild(val);
+      rep.appendChild(ligne);
+    });
+  }
+
+  function rendListe() {
+    var iso = $('jourAffiche').value;
+    var cont = $('liste');
+    var entrees = entreesAgentJour(iso);
+    var total = entrees.reduce(function (s, e) { return s + e.heures; }, 0);
+    var dateAffichee = dateDepuisEntier(versEntier(new Date(iso + 'T00:00:00')));
+    $('totalJour').textContent = formateHeures(total);
+    document.title = 'Temps par agent — ' + JOURS[dateAffichee.getDay()] + ' ' + dateAffichee.getDate() + ' ' + MOIS[dateAffichee.getMonth()];
+    cont.innerHTML = '';
+    if (!entrees.length) {
+      var p = document.createElement('div');
+      p.className = 'vide';
+      p.textContent = agentSelectionne().filtre
+        ? 'Aucune entrée pour cet agent ce jour.'
+        : 'Aucune entrée enregistrée pour ce jour.';
+      cont.appendChild(p);
+      return;
+    }
+    var table = document.createElement('table');
+    var thead = document.createElement('thead');
+    var trh = document.createElement('tr');
+    ['Projet / Application', 'Type', 'Commentaire', 'Heures', ''].forEach(function (t, i) {
+      var th = document.createElement('th');
+      th.textContent = t;
+      if (i === 3) th.className = 'heures';
+      trh.appendChild(th);
+    });
+    thead.appendChild(trh);
+    table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    entrees.forEach(function (e) {
+      var tr = document.createElement('tr');
+      var c1 = document.createElement('td');
+      c1.textContent = e.projet || e.application || '(sans objet)';
+      var c2 = document.createElement('td');
+      if (e.projet || e.application) {
+        var span = document.createElement('span');
+        span.className = 'type';
+        span.textContent = e.projet ? 'Projet' : 'Application';
+        c2.appendChild(span);
+      }
+      var c3 = document.createElement('td');
+      c3.textContent = e.commentaire;
+      if (!e.commentaire) c3.style.color = 'var(--muted)';
+      var c4 = document.createElement('td');
+      c4.className = 'heures';
+      c4.textContent = formateHeures(e.heures);
+      var c5 = document.createElement('td');
+      var btn = document.createElement('button');
+      btn.className = 'btn-suppr';
+      btn.title = 'Supprimer cette entrée';
+      btn.textContent = '✕';
+      btn.addEventListener('click', function () { supprimerEntree(e.id); });
+      c5.appendChild(btn);
+      tr.appendChild(c1);
+      tr.appendChild(c2);
+      tr.appendChild(c3);
+      tr.appendChild(c4);
+      tr.appendChild(c5);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    cont.appendChild(table);
+  }
+
+  function rend() {
+    rendSemaine();
+    rendListe();
+    majSuggestions();
+    majChampsSpeciaux();
+  }
+
+  function deplacerJours(n) {
+    var iso = $('jourAffiche').value;
+    var d = new Date(iso + 'T00:00:00');
+    d.setDate(d.getDate() + n);
+    $('jourAffiche').value = versISO(d);
+    rend();
+  }
+
+  function valeurPourChamp(cle) {
+    var cfg = state.champs[cle];
+    if (cfg) {
+      var sel = $(cle === 'agent' ? 'agentSelect' : (cle === 'projet' ? 'projetRef' : 'applicationRef'));
+      return sel.value === '' ? '' : (cfg.mode === 'ref' ? Number(sel.value) : sel.value);
+    }
+    if (cle === 'agent') return $('agentSelect').value;
+    return $(cle).value.trim();
+  }
+
+  async function enregistrer(ev) {
+    ev.preventDefault();
+    var noms = nomsColonnes(state.mappings);
+    var date = $('jourAffiche').value;
+    if (!date) return;
+    var sel = agentSelectionne();
+    if (sel.actif && !sel.filtre) {
+      montreBandeau('Sélectionnez d\u2019abord un agent dans la liste en haut à droite.');
+      return;
+    }
+    var cle = cleActive();
+    var objet = cle ? valeurPourChamp(cle) : '';
+    if (cle && (objet === '' || objet == null)) {
+      montreBandeau('Indiquez un ' + (cle === 'projet' ? 'projet' : 'application') + ' (basculez si nécessaire).');
+      return;
+    }
+    var Q = parseHeures($('heures').value);
+    if (!(Q > 0)) {
+      montreBandeau('Durée invalide. Saisissez des centièmes d\u2019heures (ex. 1,75) ou une durée (ex. 1h45 / 1:45).');
+      return;
+    }
+    var bouton = $('btnAjouter');
+    bouton.disabled = true;
+    try {
+      var champs = {};
+      champs[noms.date] = date;
+      champs[noms.heures] = Q;
+      if (colonneDisponible('agent')) {
+        champs[noms.agent] = valeurPourChamp('agent');
+      }
+      if (cle) {
+        champs[noms[cle]] = objet;
+      }
+      var commentaire = $('commentaire').value.trim();
+      if (commentaire) champs[noms.commentaire] = commentaire;
+      await grist.getTable().create({ fields: champs });
+      $('heures').value = '';
+      $('commentaire').value = '';
+      $('heures').focus();
+      cacheBandeau();
+    } catch (err) {
+      montreBandeau('Impossible d\u2019enregistrer : ' + (err && err.message ? err.message : err) +
+        '. Vérifiez le niveau d\u2019accès du widget (Accès complet) et les colonnes dans le panneau de création.' +
+        ' Si Agent / Projet / Application est une référence, le widget doit aussi pouvoir lire la table source.');
+    } finally {
+      bouton.disabled = false;
+    }
+  }
+
+  async function supprimerEntree(rowId) {
+    if (!window.confirm('Supprimer cette entrée ?')) return;
+    try {
+      await grist.getTable().destroy(rowId);
+    } catch (err) {
+      montreBandeau('Impossible de supprimer : ' + (err && err.message ? err.message : err));
+    }
+  }
+
+  function changerMode(mode) {
+    state.mode = mode;
+    ecrirePrefs();
+    rend();
+  }
+
+  try {
+    grist.ready({
+      requiredAccess: 'full',
+      columns: COLS
+    });
+  } catch (e) {
+    grist.ready({ requiredAccess: 'full' });
+  }
+
+  grist.onRecords(function (records, mapping) {
+    state.entrees = records || [];
+    state.mappings = mapping;
+    if (!state.colonnes) {
+      preparerChamps();
+    }
+    rend();
+  });
+
+  grist.onOptions(function (options, settings) {
+    if (settings && settings.accessLevel && settings.accessLevel !== 'full') {
+      montreBandeau('Ce widget a besoin du niveau d\u2019accès « Accès complet » pour ajouter des lignes. Ouvrez le menu du widget puis « Autoriser l\u2019accès ».');
+    } else {
+      cacheBandeau();
+    }
+  });
+
+  var prefs = lirePrefs();
+  if (prefs.mode === 'projet' || prefs.mode === 'application') state.mode = prefs.mode;
+  if (prefs.agent) state.agentValeur = String(prefs.agent);
+
+  $('jourAffiche').value = versISO(new Date());
+  $('jourAffiche').addEventListener('change', rend);
+  $('jourPrecedent').addEventListener('click', function () { deplacerJours(-1); });
+  $('jourSuivant').addEventListener('click', function () { deplacerJours(1); });
+  $('agentSelect').addEventListener('change', function () {
+    state.agentValeur = $('agentSelect').value;
+    ecrirePrefs();
+    rend();
+  });
+  $('modeProjet').addEventListener('click', function () { changerMode('projet'); });
+  $('modeApplication').addEventListener('click', function () { changerMode('application'); });
+  $('form').addEventListener('submit', enregistrer);
+  rend();
+})();
+</script>
+</body>
+</html>

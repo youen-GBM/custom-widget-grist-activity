@@ -5,6 +5,12 @@
       "name": "Saisie du temps",
       "url": "grist-saisie-temps.html",
       "description": "Saisie du temps passé sur chaque projet : date, projet, heures, commentaire. Ajoute une ligne dans la table liée au widget."
+    },
+    {
+      "widgetId": "grist-temps-par-agent",
+      "name": "Temps par agent",
+      "url": "grist-temps-par-agent.html",
+      "description": "Saisie du temps par agent sur un projet ou une application : agent sélectionné, bascule Projet/Application, durée, commentaire, totaux jour et semaine."
     }
   ]
 }

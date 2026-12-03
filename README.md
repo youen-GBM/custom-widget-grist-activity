@@ -92,6 +92,47 @@ Sinon, les suggestions proviennent uniquement des valeurs déjà saisies.
 > La table `Projets` doit être accessible selon vos règles d'accès ;
 > sinon le widget continuera de fonctionner avec les valeurs déjà saisies.
 
+## Widget « Temps par agent » (`grist-temps-par-agent.html`)
+
+Variante autonome centrée sur l'**agent** : on choisit un agent en haut du
+widget, puis on saisit son temps sur un **projet ou une application**.
+
+### Fonctionnalités
+
+- Sélecteur d'**agent** (Référence, Choix ou Texte) mémorisé d'une session à
+  l'autre ; toutes les vues et totaux sont filtrés sur cet agent.
+- **Bascule Projet / Application** : un seul objet par entrée, choisi via un
+  bouton à bascule (visible seulement si les deux colonnes existent).
+- Durées flexibles : `1,75`, `1h45`, `1:45`, `45 min` — enregistrées en
+  centièmes d'heures.
+- La **date affichée** en haut sert de date d'enregistrement (navigation ‹ / ›).
+- **Totaux du jour** et **total de la semaine** (lundi → dimanche) pour
+  l'agent sélectionné.
+- **Répartition hebdomadaire** par projet / application (barres
+  proportionnelles).
+- Liste des entrées de l'agent pour le jour affiché, suppression en un clic (✕).
+
+### Mise en place du document
+
+Table de suivi (par ex. **Temps2**) liée au widget :
+
+| Colonne      | Type                                             |
+|--------------|--------------------------------------------------|
+| Date         | Date                                             |
+| Agent        | Référence → **Agents** (ou Choix, ou Texte)      |
+| Projet       | Référence → **Projets** (ou Choix, ou Texte)     |
+| Application  | Référence → **Applications** (ou Choix, ou Texte, optionnel) |
+| Heures       | Numérique                                        |
+| Commentaire  | Texte (optionnel)                                |
+
+Chaque colonne objet (Agent, Projet, Application) s'adapte à son type :
+Référence → liste déroulante des lignes de la table cible (rowId enregistré),
+Choix → liste déroulante des choix, Texte → saisie libre avec suggestions.
+
+Installation : identique au premier widget (URL directe ou catalogue via
+`manifest.json`, où il apparaît sous le nom **Temps par agent**), avec
+**Accès complet** et liaison à la table de suivi.
+
 ## Notes techniques
 
 - Fichier unique, sans dépendance autre que le script officiel
